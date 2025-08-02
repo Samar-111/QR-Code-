@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Availability Indicator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <style>
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .toggle-slider {
+            background-color: #10B981;
+        }
+        input:checked + .toggle-slider:before {
+            transform: translateX(26px);
+        }
+        .status-available {
+            background-color: #10B98120;
+            border-left: 4px solid #10B981;
+        }
+        .status-unavailable {
+            background-color: #EF444420;
+            border-left: 4px solid #EF4444;
+        }
+        #qr-code {
+            padding: 16px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            min-width: 200px;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #qr-canvas {
+            display: block;
+            width: 180px;
+            height: 180px;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-white rounded-lg shadow-md overflow-hidden">
+        <div class="p-6">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">Faculty Availability</h1>
+                    <p class="text-gray-600">Real-time status indicator</p>
+                </div>
+                <img src="https://i1.rgstatic.net/ii/profile.image/907278421069824-1593323440066_Q512/Bandla-Babu.jpg" alt="Faculty member portrait, professional headshot" class="w-16 h-16 rounded-full border-2 border-gray-200" />
+            </div>
+
+            <div id="status-indicator" class="status-unavailable p-4 rounded mb-6">
+                <div class="flex items-center">
+                    <span id="status-icon" class="bg-red-500 w-4 h-4 rounded-full mr-3"></span>
+                    <span id="status-text" class="font-medium">Currently Unavailable</span>
+                </div>
+                <p class="text-sm mt-2 text-gray-600" id="status-message">The professor is not available for in-person meetings at this time.</p>
+            </div>
+
+            <div class="flex flex-col md:flex-row gap-6 mb-8">
+                <div>
+                    <h2 class="font-medium mb-3">Current Status</h2>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="availability-toggle">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                
+                <div>
+                    <h2 class="font-medium mb-3">Scan QR Code</h2>
+                    <div id="qr-code" class="flex items-center justify-center bg-white p-4 rounded-lg border border-gray-200">
+                        <canvas id="qr-canvas" width="180" height="180"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gray-50 p-4 rounded-lg">
+                <h3 class="font-medium mb-2">How this works:</h3>
+                <ul class="text-sm text-gray-600 list-disc pl-5 space-y-1">
+                    <li>Toggling the switch updates your availability status</li>
+                    <li>Students can scan the QR code to view real-time status</li>
+                    <li>Status updates are reflected immediately</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const toggle = document.getElementById('availability-toggle');
+            const statusIndicator = document.getElementById('status-indicator');
+            const statusIcon = document.getElementById('status-icon');
+            const statusText = document.getElementById('status-text');
+            const statusMessage = document.getElementById('status-message');
+            const qrCodeElement = document.getElementById('qr-code');
+            
+            let currentStatus = false; // Default to unavailable
+            
+            // Initialize QR Code
+            updateQRCode();
+            
+            // Toggle event
+            toggle.addEventListener('change', updateStatus);
+            
+            function updateStatus() {
+                currentStatus = toggle.checked;
+                
+                if (currentStatus) {
+                    // Available state
+                    statusIndicator.className = 'status-available p-4 rounded mb-6';
+                    statusIcon.className = 'bg-green-500 w-4 h-4 rounded-full mr-3';
+                    statusText.textContent = 'Currently Available';
+                    statusMessage.textContent = 'The professor is available for in-person meetings.';
+                } else {
+                    // Unavailable state
+                    statusIndicator.className = 'status-unavailable p-4 rounded mb-6';
+                    statusIcon.className = 'bg-red-500 w-4 h-4 rounded-full mr-3';
+                    statusText.textContent = 'Currently Unavailable';
+                    statusMessage.textContent = 'The professor is not available for in-person meetings at this time.';
+                }
+                
+                updateQRCode();
+            }
+            
+            function updateQRCode() {
+                const statusData = {
+                    available: currentStatus,
+                    timestamp: new Date().toISOString(),
+                    professor: "Dr. Smith",
+                    room: "Building A, Room 205",
+                    subject: currentStatus ? "Available now" : "Currently unavailable",
+                    lastUpdated: new Date().toLocaleTimeString()
+                };
+                
+                const statusString = JSON.stringify(statusData);
+                
+                // Clear previous QR code
+                qrCodeElement.innerHTML = '';
+                
+                // Clear previous QR code if any
+                qrCodeElement.innerHTML = '';
+                
+                // Create and append new canvas
+                const canvas = document.createElement('canvas');
+                canvas.id = 'qr-canvas';
+                qrCodeElement.appendChild(canvas);
+                
+                // Generate QR code with default size (will adapt to canvas)
+                QRCode.toCanvas(canvas, statusString, {
+                    errorCorrectionLevel: 'H',
+                    margin: 1,
+                    color: {
+                        dark: currentStatus ? '#10B981' : '#EF4444',
+                        light: '#ffffff'
+                    },
+                    width: 180
+                });
+            }
+        });
+    </script>
+</body>
+</html>
+
